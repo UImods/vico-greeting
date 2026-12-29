@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+#g{position:absolute;left:40px;top:19.79px;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:21.95px;font-weight:400;line-height:normal;color:#FFFFFF;letter-spacing:0;margin:0;padding:0;}
+#u{position:absolute;right:98.52px;bottom:17.42px;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:500;line-height:1.2;color:rgba(255,255,255,0.94);letter-spacing:0;text-shadow:0 1px 3px rgba(0,0,0,0.65);display:none;margin:0;padding:0;}
+#dbg{position:absolute;left:8px;right:8px;bottom:10px;text-align:center;font-family:-apple-system,sans-serif;font-size:11px;line-height:1.3;color:rgba(255,255,255,0.92);text-shadow:0 1px 2px rgba(0,0,0,0.85);display:none;white-space:nowrap;overflow:hidden;}
+</style></head>
+<body>
+<div id="g"></div>
+<div id="u"></div>
+<div id="dbg"></div>
+<script>
+(function () {
+"use strict";
+var CFG = {"name": "Vico", "posX": 40, "posY": 19.79, "fontSize": 21.95, "color": "#FFFFFF", "showTemp": true, "syncURL": "https://topoff-vico-greeting.alberto-houtmann.workers.dev/v1/snapshot", "syncKey": "1d0ea6c4ddd780b8c05f65664e92a4220f1cf7eb9f325e4bb42147f7844085c7", "debug": false};
+var el = document.getElementById("g");
+var u = document.getElementById("u");
+var dbg = document.getElementById("dbg");
+var TICK_MS = 15000;
+var SYNC_POLL_MS = 60000;
+var weatherData = null, weatherPrefix = "", syncLastOkMs = 0;
+var latestText = "";
+var updatedText = "Updated --:--";
+var nextSyncAt = 0, lastWakeMs = 0;
+var lastStatus = "starting", lastSyncText = "never", lastErr = "";
+var syncBusy = false;
+
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+function hhmmss() { var d = new Date(); return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()); }
+function fmtTime12(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = (h >= 12) ? "PM" : "AM";
+    h = h % 12; if (h === 0) h = 12;
+    return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+}
+function log(s) { try { console.log("[GreetingWV] " + s); } catch (e) {} }
+
+// Small persistent "Updated 12:31 PM" stamp = local time of the last successful
+// Top Off snapshot poll. Set up once at page start.
+if (u && CFG.showUpdated) {
+    u.style.right = Number(CFG.updatedRight) + "px";
+    u.style.bottom = Number(CFG.updatedBottom) + "px";
+    u.style.display = "block";
+    u.textContent = updatedText;
+}
+function setUpdated(d) {
+    updatedText = "Updated " + fmtTime12(d);
+    if (u && CFG.showUpdated) u.textContent = updatedText;
+}
+
+// Times: Morning 5:00-11:59, Afternoon 12:00-16:59,
+// Evening 17:00-20:59, Night 21:00-4:59.
+function greetingForHour(hour) {
+    return (hour >= 5 && hour < 12) ? "Good Morning"
+         : (hour >= 12 && hour < 17) ? "Good Afternoon"
+         : (hour >= 17 && hour < 21) ? "Good Evening"
+         : "Good Night";
+}
+
+// Top Off snapshot condition (conditionId, fallback condition text) -> icon.
+// Same mapping as the UILabel greeting script, so icons match the Top Off widget.
+function topOffIcon(conditionId, conditionText, isDay) {
+    var key = String(conditionId || "").toLowerCase().replace(/[^a-z]/g, "");
+    var text = String(conditionText || "").toLowerCase();
+    if (!key) {
+        if (text.indexOf("thunder") !== -1 || text.indexOf("storm") !== -1) key = "thunderstorms";
+        else if (text.indexOf("blizzard") !== -1 || text.indexOf("flurr") !== -1 || text.indexOf("snow") !== -1) key = "snow";
+        else if (text.indexOf("sleet") !== -1 || text.indexOf("wintry") !== -1 || text.indexOf("hail") !== -1) key = "sleet";
+        else if (text.indexOf("freezing rain") !== -1) key = "freezingrain";
+        else if (text.indexOf("drizzle") !== -1) key = "drizzle";
+        else if (text.indexOf("rain") !== -1 || text.indexOf("shower") !== -1) key = "rain";
+        else if (text.indexOf("fog") !== -1 || text.indexOf("haze") !== -1 || text.indexOf("smoke") !== -1) key = "foggy";
+        else if (text.indexOf("wind") !== -1 || text.indexOf("breez") !== -1) key = "windy";
+        else if (text.indexOf("partly") !== -1) key = "partlycloudy";
+        else if (text.indexOf("mostly cloudy") !== -1) key = "mostlycloudy";
+        else if (text.indexOf("cloud") !== -1 || text.indexOf("overcast") !== -1) key = "cloudy";
+        else if (text.indexOf("mostly sunny") !== -1 || text.indexOf("mostly clear") !== -1) key = "mostlyclear";
+        else if (text.indexOf("sunny") !== -1 || text.indexOf("clear") !== -1) key = "clear";
+    }
+    switch (key) {
+        case "clear": return isDay ? "\u2600\uFE0F" : "\uD83C\uDF19";
+        case "mostlyclear": return isDay ? "\uD83C\uDF24\uFE0F" : "\uD83C\uDF19";
+        case "partlycloudy": return isDay ? "\u26C5" : "\u2601\uFE0F";
+        case "mostlycloudy": return isDay ? "\uD83C\uDF25\uFE0F" : "\u2601\uFE0F";
+        case "cloudy": case "overcast": return "\u2601\uFE0F";
+        case "foggy": case "haze": case "smoky": case "blowingdust": return "\uD83C\uDF2B\uFE0F";
+        case "breezy": case "windy": return "\uD83C\uDF2C\uFE0F";
+        case "drizzle": case "freezingdrizzle": case "sunshowers": return "\uD83C\uDF26\uFE0F";
+        case "rain": case "heavyrain": case "freezingrain": return "\uD83C\uDF27\uFE0F";
+        case "flurries": case "sunflurries": case "sleet": case "wintrymix": case "hail": return "\uD83C\uDF28\uFE0F";
+        case "snow": case "heavysnow": case "blowingsnow": case "blizzard": return "\u2744\uFE0F";
+        case "isolatedthunderstorms": case "scatteredthunderstorms": case "thunderstorms": case "strongstorms": return "\u26C8\uFE0F";
+        case "tropicalstorm": case "hurricane": return "\uD83C\uDF00";
+        case "hot": return "\u2600\uFE0F";
+        case "frigid": return "\u2744\uFE0F";
+        default: return "\u2601\uFE0F";
+    }
+}
+
+function updateDebug() {
+    if (!dbg || !CFG.debug) return;
+    dbg.style.display = "block";
+    dbg.textContent = "webview ok \u00b7 " + hhmmss() + " \u00b7 " + lastStatus + " \u00b7 sync " + lastSyncText + (lastErr ? " \u00b7 err " + lastErr : "");
+}
+
+function buildText() {
+    var g = greetingForHour(new Date().getHours());
+    if (CFG.name) g = g + ", " + CFG.name;
+    return weatherPrefix + g;
+}
+
+function render() {
+    var t = buildText();
+    if (t !== latestText || !el.textContent) {
+        latestText = t;
+        el.textContent = t;
+    }
+    updateDebug();
+}
+
+function applyWeather(w) {
+    weatherData = { icon: w.icon, temp: w.temp };
+    weatherPrefix = w.icon + " " + w.temp + "\u00B0 ";
+    render();
+}
+
+function fetchJSON(url, opts, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+        var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        var done = false;
+        var timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            if (ctl) { try { ctl.abort(); } catch (e) {} }
+            reject(new Error("timeout"));
+        }, timeoutMs || 8000);
+        var o = { cache: "no-store" };
+        if (opts) for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k];
+        if (ctl) o.signal = ctl.signal;
+        fetch(url, o).then(function (r) {
+            if (!r.ok) { if (!done) { done = true; clearTimeout(timer); reject(new Error("HTTP " + r.status)); } return null; }
+            return r.json().then(function (j) {
+                if (done) return;
+                done = true; clearTimeout(timer); resolve(j);
+            }, function (e) {
+                if (done) return;
+                done = true; clearTimeout(timer); reject(e);
+            });
+        }, function (e) {
+            if (done) return;
+            done = true; clearTimeout(timer); reject(e);
+        });
+    });
+}
+
+// The ONLY weather source: the Top Off snapshot stored in the greeting Worker.
+// No other weather service is called by the greeting page.
+function fetchTopOffSync() {
+    if (!CFG.syncURL || !CFG.syncKey) return Promise.reject(new Error("no sync config"));
+    return fetchJSON(CFG.syncURL, { headers: { "Authorization": "Bearer " + CFG.syncKey } }, 8000).then(function (root) {
+        if (!root || root.valid !== true) throw new Error("snapshot invalid");
+        var tempC = Number(root.temperatureC);
+        if (!isFinite(tempC) || tempC < -100 || tempC > 100) throw new Error("bad temperature");
+        var h = new Date().getHours();
+        var isDay = (typeof root.daylight === "boolean") ? root.daylight : (h >= 6 && h < 19);
+        return {
+            temp: Math.round(tempC),
+            icon: topOffIcon(root.conditionId, root.condition, isDay),
+            lastKnown: root.lastKnown === true,
+            forecast: root.isForecast === true
+        };
+    });
+}
+
+function tick() {
+    try {
+        var now = Date.now();
+        if (CFG.showTemp && !syncBusy && now >= nextSyncAt) {
+            syncBusy = true;
+            nextSyncAt = now + SYNC_POLL_MS;
+            fetchTopOffSync().then(function (s) {
+                syncBusy = false;
+                syncLastOkMs = Date.now();
+                lastSyncText = hhmmss();
+                lastErr = "";
+                lastStatus = "topoff-sync " + s.temp + "\u00B0C" + (s.lastKnown ? " (last known)" : "") + (s.forecast ? " (forecast)" : "");
+                setUpdated(new Date());
+                applyWeather(s);
+            }, function (e) {
+                syncBusy = false;
+                lastErr = "sync " + (e && e.message ? e.message : e);
+                // Fallback = keep the last known Top Off snapshot already shown.
+                lastStatus = weatherData
+                    ? ("sync failed \u00b7 keeping last " + weatherData.temp + "\u00B0C")
+                    : "sync failed \u00b7 no weather yet";
+                updateDebug();
+            });
+        }
+        render();
+    } catch (e) {
+        log("tick error: " + e);
+    }
+}
+
+function wake() {
+    var now = Date.now();
+    if (now - lastWakeMs < 4000) return;
+    lastWakeMs = now;
+    nextSyncAt = 0;
+    tick();
+}
+
+document.addEventListener("visibilitychange", function () { if (!document.hidden) wake(); });
+window.addEventListener("focus", wake);
+window.addEventListener("pageshow", wake);
+window.addEventListener("online", wake);
+
+tick();
+setInterval(tick, TICK_MS);
+log("page started: " + JSON.stringify({ name: CFG.name, x: CFG.posX, y: CFG.posY, font: CFG.fontSize, sync: !!CFG.syncURL, debug: !!CFG.debug }));
+})();
+</script>
+</body></html>
