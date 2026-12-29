@@ -3,7 +3,7 @@
 // (tag 0x47444556) from every Home Screen window. One-shot; no timers.
 (function () {
     "use strict";
-    var TAGS = [0x47445756, 0x47444556];
+    var TAGS = [0x47445757, 0x47445756, 0x47444556];
     function say(m) { try { log(String(m)); } catch (e) {} }
     function cls(n) { try { return r_class(n); } catch (e) { return 0; } }
     function isPtr(v) { return v !== null && v !== undefined && v !== 0 && v !== "0" && v !== "0x0"; }

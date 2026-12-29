@@ -936,12 +936,15 @@
     function removeOld(container) {
         if (!isPtr(container)) return false;
         var removed = false;
-        // Also remove the WKWebView greeting variant (tag 0x47445756) on Re-run.
-        var oldWv = msgM(container, "viewWithTag:", 0x47445756);
-        if (isPtr(oldWv)) {
-            msgM(oldWv, "removeFromSuperview");
-            say("[Greeting] removed old WebView greeting");
-            removed = true;
+        // Also remove the WKWebView greeting variants (tags 0x47445757 / 0x47445756) on Re-run.
+        var wvTags = [0x47445757, 0x47445756];
+        for (var ti = 0; ti < wvTags.length; ti++) {
+            var oldWv = msgM(container, "viewWithTag:", wvTags[ti]);
+            if (isPtr(oldWv)) {
+                msgM(oldWv, "removeFromSuperview");
+                say("[Greeting] removed old WebView greeting");
+                removed = true;
+            }
         }
         var old = msgM(container, "viewWithTag:", TAG);
         if (isPtr(old)) {
