@@ -3,7 +3,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
-#g{position:absolute;left:40px;top:19.79px;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:21.95px;font-weight:400;line-height:normal;color:#FFFFFF;letter-spacing:0;margin:0;padding:0;}
+#g{position:absolute;left:40px;top:19.79px;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:21.95px;font-weight:400;line-height:normal;color:#FFFFFF;letter-spacing:0;margin:0;padding:0;display:flex;align-items:center;}
+#g .wi{display:inline-block;width:1.2em;height:1.2em;line-height:0;margin-right:0.16em;flex:0 0 auto;}
+#g .wi svg{display:block;width:100%;height:100%;overflow:visible;}
+#g .wt{display:inline-block;white-space:nowrap;}
 #u{position:absolute;right:98.52px;bottom:17.42px;white-space:nowrap;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:500;line-height:1.2;color:rgba(255,255,255,0.94);letter-spacing:0;text-shadow:0 1px 3px rgba(0,0,0,0.65);display:none;margin:0;padding:0;}
 #dbg{position:absolute;left:8px;right:8px;bottom:10px;text-align:center;font-family:-apple-system,sans-serif;font-size:11px;line-height:1.3;color:rgba(255,255,255,0.92);text-shadow:0 1px 2px rgba(0,0,0,0.85);display:none;white-space:nowrap;overflow:hidden;}
 </style></head>
@@ -20,8 +23,8 @@ var u = document.getElementById("u");
 var dbg = document.getElementById("dbg");
 var TICK_MS = 15000;
 var SYNC_POLL_MS = 60000;
-var weatherData = null, weatherPrefix = "", syncLastOkMs = 0;
-var latestText = "";
+var weatherData = null, syncLastOkMs = 0;
+var latestText = "", lastHtml = "";
 var updatedText = "Updated --:--";
 var nextSyncAt = 0, lastWakeMs = 0;
 var lastStatus = "starting", lastSyncText = "never", lastErr = "";
@@ -36,6 +39,9 @@ function fmtTime12(d) {
     return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
 }
 function log(s) { try { console.log("[GreetingWV] " + s); } catch (e) {} }
+function escHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 // Small persistent "Updated 12:31 PM" stamp = local time of the last successful
 // Top Off snapshot poll. Set up once at page start.
@@ -59,8 +65,85 @@ function greetingForHour(hour) {
          : "Good Night";
 }
 
-// Top Off snapshot condition (conditionId, fallback condition text) -> icon.
-// Same mapping as the UILabel greeting script, so icons match the Top Off widget.
+// ==== Weather icons (Apple Weather / SF Symbols style multicolor SVGs) =====
+// Self-contained inline SVGs so the greeting works offline and needs no WebKit
+// symbol bridge. Shapes mimic the stock Weather app's multicolor glyphs.
+var CLOUD = "M17.5 47C9.5 47 4.5 41.5 4.5 34.5 4.5 27.5 9.5 22.2 16.2 21.2 18.5 13.6 25 8.5 33 8.5 42 8.5 49 14.6 50.3 22.6 55.6 23.8 59.5 28.2 59.5 34 59.5 41.3 54 47 46.5 47Z";
+var IDEFS = "<defs>"
+    + "<linearGradient id=\"wsg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFE566\"/><stop offset=\"1\" stop-color=\"#FFA41B\"/></linearGradient>"
+    + "<linearGradient id=\"wcg\" x1=\"0.15\" y1=\"0\" x2=\"0.85\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#BFCBDD\"/></linearGradient>"
+    + "<linearGradient id=\"wrg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#7AD7FF\"/><stop offset=\"1\" stop-color=\"#1F8FFF\"/></linearGradient>"
+    + "<linearGradient id=\"wmg\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFF4C2\"/><stop offset=\"1\" stop-color=\"#FFD24A\"/></linearGradient>"
+    + "<linearGradient id=\"wbg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFE566\"/><stop offset=\"1\" stop-color=\"#FFA41B\"/></linearGradient>"
+    + "</defs>";
+function svgOpen() { return "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\">" + IDEFS; }
+function flake(x, y, r) {
+    var dx = Math.round(r * 0.866 * 10) / 10, dy = Math.round(r * 0.5 * 10) / 10;
+    return "M" + (x - r) + " " + y + "H" + (x + r)
+        + "M" + (x - dx) + " " + (y - dy) + "L" + (x + dx) + " " + (y + dy)
+        + "M" + (x - dx) + " " + (y + dy) + "L" + (x + dx) + " " + (y - dy);
+}
+var ICON_CLOUD_RAISED = "<g transform=\"translate(3.5 0) scale(0.9)\"><path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></g>";
+var ICON_SUN = svgOpen()
+    + "<g transform=\"translate(32 32)\" fill=\"url(#wsg)\"><circle r=\"12.5\"/>"
+    + "<path d=\"M19 0H25.5M-19 0H-25.5M0 19V25.5M0-19V-25.5M13.44 13.44L18.03 18.03M-13.44 13.44L-18.03 18.03M13.44-13.44L18.03-18.03M-13.44-13.44L-18.03-18.03\" stroke=\"url(#wsg)\" stroke-width=\"5\" stroke-linecap=\"round\" fill=\"none\"/></g></svg>";
+var ICON_MOON = svgOpen()
+    + "<defs><mask id=\"wmm\"><rect width=\"64\" height=\"64\" fill=\"#fff\"/><circle cx=\"40\" cy=\"24\" r=\"17\" fill=\"#000\"/></mask></defs>"
+    + "<circle cx=\"29\" cy=\"34\" r=\"19\" fill=\"url(#wmg)\" mask=\"url(#wmm)\"/>"
+    + "<path d=\"M47 13l2.1 4.4 4.6 2.1-4.6 2.1L47 26l-2.1-4.4-4.6-2.1 4.6-2.1z\" fill=\"#FFF4C2\"/>"
+    + "<path d=\"M54 34l1.4 2.9 3 1.4-3 1.4L54 42.6l-1.4-2.9-3-1.4 3-1.4z\" fill=\"#FFE9A8\"/></svg>";
+var ICON_CLOUD = svgOpen() + "<path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></svg>";
+var ICON_CLOUDSUN = svgOpen()
+    + "<g transform=\"translate(43 22)\" fill=\"url(#wsg)\"><circle r=\"8.6\"/>"
+    + "<path d=\"M13 0H18.5M-13 0H-18.5M0 13V18.5M0-13V-18.5M9.19 9.19L13.08 13.08M-9.19 9.19L-13.08 13.08M9.19-9.19L13.08-13.08M-9.19-9.19L-13.08-13.08\" stroke=\"url(#wsg)\" stroke-width=\"3.8\" stroke-linecap=\"round\" fill=\"none\"/></g>"
+    + "<g transform=\"translate(1 10) scale(0.88)\"><path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></g></svg>";
+var ICON_CLOUDMOON = svgOpen()
+    + "<defs><mask id=\"wmm\"><rect width=\"64\" height=\"64\" fill=\"#fff\"/><circle cx=\"48\" cy=\"15\" r=\"11.5\" fill=\"#000\"/></mask></defs>"
+    + "<circle cx=\"42\" cy=\"21\" r=\"13\" fill=\"url(#wmg)\" mask=\"url(#wmm)\"/>"
+    + "<g transform=\"translate(1 10) scale(0.88)\"><path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></g></svg>";
+var ICON_FOG = svgOpen()
+    + "<g transform=\"translate(5.5 -1) scale(0.86)\"><path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></g>"
+    + "<path d=\"M12 48H52M18 55H46M22 61.5H42\" stroke=\"#D6DEEA\" stroke-width=\"3.8\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_HAZE = svgOpen()
+    + "<g transform=\"translate(32 25)\" fill=\"url(#wsg)\"><circle r=\"10.5\"/>"
+    + "<path d=\"M15.5 0H20.5M-15.5 0H-20.5M0 15.5V20.5M0-15.5V-20.5M10.96 10.96L14.5 14.5M-10.96 10.96L-14.5 14.5M10.96-10.96L14.5-14.5M-10.96-10.96L-14.5-14.5\" stroke=\"url(#wsg)\" stroke-width=\"4.2\" stroke-linecap=\"round\" fill=\"none\"/></g>"
+    + "<path d=\"M10 52H54M18 59H46\" stroke=\"#D6DEEA\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_WIND = "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"#E9EEF6\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"
+    + "<path d=\"M6 23H37a6 6 0 1 0-6-6\"/><path d=\"M6 35H47a7.5 7.5 0 1 1-7.5 7.5\"/><path d=\"M11 47H27a5 5 0 1 1-5 5\"/></svg>";
+var ICON_DRIZZLE = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"M26 47L24 54M38 47L36 54\" stroke=\"url(#wrg)\" stroke-width=\"4\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_RAIN = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"M23 46.5L20 54.5M34 46.5L31 54.5M45 46.5L42 54.5\" stroke=\"url(#wrg)\" stroke-width=\"4.6\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_HEAVYRAIN = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"M21 46L18.5 53M33 46L30.5 53M45 46L42.5 53M27 54.5L25 61M39 54.5L37 61\" stroke=\"url(#wrg)\" stroke-width=\"4.4\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_SUNSHOWERS = svgOpen()
+    + "<g transform=\"translate(45 18)\" fill=\"url(#wsg)\"><circle r=\"7.6\"/>"
+    + "<path d=\"M11.5 0H16.5M-11.5 0H-16.5M0 11.5V16.5M0-11.5V-16.5M8.1 8.1L11.3 11.3M-8.1 8.1L-11.3 11.3M8.1-8.1L11.3-11.3M-8.1-8.1L-11.3-11.3\" stroke=\"url(#wsg)\" stroke-width=\"3.4\" stroke-linecap=\"round\" fill=\"none\"/></g>"
+    + "<g transform=\"translate(4 1) scale(0.82)\"><path d=\"" + CLOUD + "\" fill=\"url(#wcg)\"/></g>"
+    + "<path d=\"M25 47L22.5 55M37 47L34.5 55\" stroke=\"url(#wrg)\" stroke-width=\"4.2\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_SLEET = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"M22 47L19.5 54.5M44 47L41.5 54.5\" stroke=\"url(#wrg)\" stroke-width=\"4.2\" stroke-linecap=\"round\" fill=\"none\"/>"
+    + "<path d=\"" + flake(32, 55, 4) + "\" stroke=\"#EAF5FF\" stroke-width=\"2.4\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_SNOW = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"" + flake(21, 50.5, 3.2) + " " + flake(43, 50.5, 3.2) + " " + flake(32, 57, 3.6) + "\" stroke=\"#EAF5FF\" stroke-width=\"2.4\" stroke-linecap=\"round\" fill=\"none\"/></svg>";
+var ICON_THUNDER = svgOpen() + ICON_CLOUD_RAISED
+    + "<path d=\"M19 46.5L16.5 53.5M47 46.5L44.5 53.5\" stroke=\"url(#wrg)\" stroke-width=\"4.2\" stroke-linecap=\"round\" fill=\"none\"/>"
+    + "<path d=\"M35.5 42.5L24.5 55.5H31.5L27.5 63.5L43 49H35L40 42.5Z\" fill=\"url(#wbg)\"/></svg>";
+var ICON_STORM = "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"#E3EDF9\" stroke-width=\"5\" stroke-linecap=\"round\">"
+    + "<path d=\"M27 31C27 22 20 15 11 17\"/><path d=\"M37 33C37 42 44 49 53 47\"/>"
+    + "<circle cx=\"32\" cy=\"32\" r=\"4.6\" fill=\"#E3EDF9\" stroke=\"none\"/></svg>";
+var ICON_FRIGID = "<svg viewBox=\"0 0 64 64\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\" stroke=\"#E4F2FF\" stroke-linecap=\"round\">"
+    + "<path d=\"M11 32H53M17.6 15L46.4 49M17.6 49L46.4 15\" stroke-width=\"4.4\"/>"
+    + "<path d=\"" + flake(32, 32, 8) + "\" stroke-width=\"3\"/></svg>";
+var ICONS = {
+    sun: ICON_SUN, moon: ICON_MOON, cloud: ICON_CLOUD, cloudsun: ICON_CLOUDSUN, cloudmoon: ICON_CLOUDMOON,
+    fog: ICON_FOG, haze: ICON_HAZE, wind: ICON_WIND, drizzle: ICON_DRIZZLE, sunshowers: ICON_SUNSHOWERS,
+    rain: ICON_RAIN, heavyrain: ICON_HEAVYRAIN, sleet: ICON_SLEET, snow: ICON_SNOW, thunder: ICON_THUNDER,
+    storm: ICON_STORM, frigid: ICON_FRIGID
+};
+function iconSvg(key) { return ICONS[key] || ICONS.cloud; }
+
+// Top Off snapshot condition (conditionId, fallback condition text) -> icon key.
 function topOffIcon(conditionId, conditionText, isDay) {
     var key = String(conditionId || "").toLowerCase().replace(/[^a-z]/g, "");
     var text = String(conditionText || "").toLowerCase();
@@ -80,22 +163,25 @@ function topOffIcon(conditionId, conditionText, isDay) {
         else if (text.indexOf("sunny") !== -1 || text.indexOf("clear") !== -1) key = "clear";
     }
     switch (key) {
-        case "clear": return isDay ? "\u2600\uFE0F" : "\uD83C\uDF19";
-        case "mostlyclear": return isDay ? "\uD83C\uDF24\uFE0F" : "\uD83C\uDF19";
-        case "partlycloudy": return isDay ? "\u26C5" : "\u2601\uFE0F";
-        case "mostlycloudy": return isDay ? "\uD83C\uDF25\uFE0F" : "\u2601\uFE0F";
-        case "cloudy": case "overcast": return "\u2601\uFE0F";
-        case "foggy": case "haze": case "smoky": case "blowingdust": return "\uD83C\uDF2B\uFE0F";
-        case "breezy": case "windy": return "\uD83C\uDF2C\uFE0F";
-        case "drizzle": case "freezingdrizzle": case "sunshowers": return "\uD83C\uDF26\uFE0F";
-        case "rain": case "heavyrain": case "freezingrain": return "\uD83C\uDF27\uFE0F";
-        case "flurries": case "sunflurries": case "sleet": case "wintrymix": case "hail": return "\uD83C\uDF28\uFE0F";
-        case "snow": case "heavysnow": case "blowingsnow": case "blizzard": return "\u2744\uFE0F";
-        case "isolatedthunderstorms": case "scatteredthunderstorms": case "thunderstorms": case "strongstorms": return "\u26C8\uFE0F";
-        case "tropicalstorm": case "hurricane": return "\uD83C\uDF00";
-        case "hot": return "\u2600\uFE0F";
-        case "frigid": return "\u2744\uFE0F";
-        default: return "\u2601\uFE0F";
+        case "clear": case "mostlyclear": return isDay ? "sun" : "moon";
+        case "hot": return "sun";
+        case "partlycloudy": case "mostlycloudy": return isDay ? "cloudsun" : "cloudmoon";
+        case "cloudy": case "overcast": return "cloud";
+        case "foggy": return "fog";
+        case "haze": case "smoky": case "blowingdust": return "haze";
+        case "breezy": case "windy": return "wind";
+        case "drizzle": case "freezingdrizzle": return "drizzle";
+        case "sunshowers": return "sunshowers";
+        case "rain": return "rain";
+        case "heavyrain": return "heavyrain";
+        case "freezingrain": return "sleet";
+        case "flurries": case "sunflurries": return "snow";
+        case "sleet": case "wintrymix": case "hail": return "sleet";
+        case "snow": case "heavysnow": case "blowingsnow": case "blizzard": return "snow";
+        case "isolatedthunderstorms": case "scatteredthunderstorms": case "thunderstorms": case "strongstorms": return "thunder";
+        case "tropicalstorm": case "hurricane": return "storm";
+        case "frigid": return "frigid";
+        default: return "cloud";
     }
 }
 
@@ -105,24 +191,23 @@ function updateDebug() {
     dbg.textContent = "webview ok \u00b7 " + hhmmss() + " \u00b7 " + lastStatus + " \u00b7 sync " + lastSyncText + (lastErr ? " \u00b7 err " + lastErr : "");
 }
 
-function buildText() {
+function render() {
     var g = greetingForHour(new Date().getHours());
     if (CFG.name) g = g + ", " + CFG.name;
-    return weatherPrefix + g;
-}
-
-function render() {
-    var t = buildText();
-    if (t !== latestText || !el.textContent) {
-        latestText = t;
-        el.textContent = t;
+    var plain = weatherData ? (weatherData.temp + "\u00B0 " + g) : g;
+    var html = "";
+    if (weatherData && CFG.showTemp) html += "<span class=\"wi\">" + iconSvg(weatherData.icon) + "</span>";
+    html += "<span class=\"wt\">" + escHtml(plain) + "</span>";
+    if (html !== lastHtml) {
+        lastHtml = html;
+        el.innerHTML = html;
     }
+    latestText = plain;
     updateDebug();
 }
 
 function applyWeather(w) {
     weatherData = { icon: w.icon, temp: w.temp };
-    weatherPrefix = w.icon + " " + w.temp + "\u00B0 ";
     render();
 }
 
