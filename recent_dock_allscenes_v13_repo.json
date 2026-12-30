@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.allscenes",
+      "name": "Recent Dock All Scenes",
+      "version": "1.3.0",
+      "author": "Vico",
+      "description": "Recent Dock on every screen; divider auto-adapts to dock orientation (horizontal in side dock, vertical in bottom dock) across inner portrait/landscape.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_allscenes_v13.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
