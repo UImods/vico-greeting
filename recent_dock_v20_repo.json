@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.v20",
+      "name": "Recent Dock v20",
+      "version": "20.0.0",
+      "author": "Vico",
+      "description": "Recents in dock + dock compactness: restores icon config and tests dock padding values to see which shrinks spacing.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v20.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
