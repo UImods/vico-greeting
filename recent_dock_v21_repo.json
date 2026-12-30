@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.v21",
+      "name": "Recent Dock v21",
+      "version": "21.0.0",
+      "author": "Vico",
+      "description": "Recents in dock + compact dock via platter transform scale 0.84 (background, icons, divider shrink together).",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v21.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
