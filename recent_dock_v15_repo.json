@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.v15",
+      "name": "Recent Dock v15",
+      "version": "15.0.0",
+      "author": "Vico",
+      "description": "Recents in dock + compact dock. Tests how the dock padding property changes computed geometry, then restores it.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v15.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
