@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.v17",
+      "name": "Recent Dock v17",
+      "version": "17.0.0",
+      "author": "Vico",
+      "description": "Recents in dock + persistent compact dock: sets FloatingDock icon image info to 40pt (spacing ~13.3pt, shorter dock, clears WiFi icon).",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v17.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
