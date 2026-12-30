@@ -5,15 +5,16 @@
     {
       "id": "vico.dockprobe",
       "name": "Dock Probe (read-only)",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "author": "Vico",
       "description": "Read-only diagnostic for iPad-style recent apps in the dock on iPhone Duo. Logs [DockProbe] lines; changes nothing.",
       "symbol": "magnifyingglass",
-      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/dock_probe.js?v=103",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/dock_probe.js?v=104",
       "minIOS": "27.0"
     }
   ]
 }
+
 
 
 
