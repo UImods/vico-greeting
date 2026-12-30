@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Recent Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdocktest.v11",
+      "name": "Recent Dock Test v11",
+      "version": "11.0.0",
+      "author": "Vico",
+      "description": "Recents in dock: cap to 2, live updates, vertical layout, short divider, tighter icon spacing (fixed geometry values).",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v11.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
