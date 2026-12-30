@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock",
+      "name": "Recent Dock",
+      "version": "1.0.0",
+      "author": "Vico",
+      "description": "Shows the 2 most recent apps vertically in the Duo dock below a short divider, updates live, and scales the dock to fit. In-memory; rerun after respring.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_final.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
