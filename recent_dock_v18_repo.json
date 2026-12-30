@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.v18",
+      "name": "Recent Dock v18",
+      "version": "18.0.0",
+      "author": "Vico",
+      "description": "Recents in dock + compact dock: scales FloatingDock icon config to 40pt, verifies raw bytes, asks SpringBoard to relayout.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_v18.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
