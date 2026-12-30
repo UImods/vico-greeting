@@ -1,25 +1,28 @@
 # FINAL SETUP — Vico Dock + Greeting (user-confirmed, Dec 30 2026)
 
-## 1) Recent Dock (Vico Dock) — FINAL 1.1.0, all screens, orientation-aware divider, no alert
+## 1) Recent Dock (Vico Dock) — FINAL 1.2.0, all screens, orientation-aware divider, app-close fix, no alert
 
-- Source repo.json (paste into Cyanide -> Sources):
-  https://gist.githubusercontent.com/UImods/5bd4440b7debc21837468a1f3b74d0a0/raw/repo.json
-- Tweak: Vico Dock -> **Recent Dock** version **1.1.0**
+- Source repo.json (paste into Cyanide -> Sources; brand-new gist, delete the old 1.1.0 source first):
+  https://gist.githubusercontent.com/UImods/5c5a3f3fbf85c0350c9bcf8a1c8a033a/raw/repo.json
+- Tweak: Vico Dock -> **Recent Dock** version **1.2.0**
 - Script URL:
-  https://gist.githubusercontent.com/UImods/5bd4440b7debc21837468a1f3b74d0a0/raw/recent_dock.js
+  https://gist.githubusercontent.com/UImods/5c5a3f3fbf85c0350c9bcf8a1c8a033a/raw/recent_dock.js
+- Size / SHA-256: 12,655 bytes / 4A0D6AC7D13E65648D7A39A127E2238658F566A7FF7F0F2A8E3A3C2F535E29B3
 - GitHub mirror (raw):
   https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_final.js
   Repo JSON mirror:
   https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_final_repo.json
-- Local copy: C:\Users\alber\AppData\Local\Temp\opencode\greeting\recent_dock_final.js (12,347 bytes)
+  Gist repo.json copy: recent_dock_final_gist_repo.json
+- Local copy: C:\Users\alber\AppData\Local\Temp\opencode\greeting\recent_dock_final.js
 - What it does:
   - 2 most recent apps in the Duo dock, newest replaces oldest, live updates (recentsController delegate = suggestions model)
   - vertical recents layout on side docks (recents list iconLocation copied from user dock list)
   - short divider auto-adapts via Auto Layout multipliers: horizontal in vertical side docks (outer + inner landscape), vertical in horizontal bottom dock (inner portrait); width/height = 2/3 of divider's long side, min 1pt
-  - compact dock scale 0.84 via UIView transform on mainPlatterView (persists across SpringBoard relayouts)
+  - native dock size (no platter transform): 1.1.0 scaled the platter with a 0.84 UIView transform, which made SpringBoard's app-close animation park the app snapshot outside the dock before snapping in. 1.2.0 removes that transform and resets it to identity if run before a respring, so app closes land on the dock icon.
   - applies to every connected UIWindowScene's floating dock controller
   - in-memory only: run once after respring/reboot; no alerts (log only)
   - Note: Home Layout Extras dock settings do NOT affect the floating dock; keep Home Layout Extras off if you don't need it in Queue
+  - 1.1.0 backup kept in repo: recent_dock_final_v1.1.0_backup.js (compact 0.84 transform version, superseded)
 
 ## 2) Greeting (Top Off Jeep Weather home-screen greeting) — FINAL v6 (user-confirmed working, inner + outer)
 

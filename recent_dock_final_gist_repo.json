@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock",
+      "name": "Recent Dock",
+      "version": "1.2.0",
+      "author": "Vico",
+      "description": "2 most recent apps in the Duo dock on all screens (outer + inner portrait/landscape), live updates, vertical recents, orientation-aware short divider. Native dock size (fixed app-close animation glitch). In-memory; run once after respring.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://gist.githubusercontent.com/UImods/5c5a3f3fbf85c0350c9bcf8a1c8a033a/raw/recent_dock.js",
+      "minIOS": "27.0"
+    }
+  ]
+}

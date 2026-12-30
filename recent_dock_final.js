@@ -1,5 +1,7 @@
-﻿// Recent Dock - 2 most recent apps in the Duo dock (all screens: outer + inner portrait/landscape).
-// Short centered divider, compact scale 0.84, live updates. In-memory; run once after respring.
+﻿// Recent Dock 1.2.0 - 2 most recent apps in the Duo dock (all screens: outer + inner portrait/landscape).
+// Short centered divider, live updates. Native dock size: the 0.84 platter transform from 1.1.0 is
+// gone (it made SpringBoard's app-close animation target land outside the dock). In-memory; run once
+// after respring.
 (function () {
     "use strict";
     function say(m) { try { log("[RecentDock] " + String(m)); } catch (e) {} }
@@ -154,10 +156,11 @@
         if (responds(dockView, "setNeedsLayout")) msgM(dockView, "setNeedsLayout");
         if (responds(dockView, "layoutIfNeeded")) msgM(dockView, "layoutIfNeeded");
 
-        // compact scale on the platter (persists across layouts)
-        var s = 0.84;
-        var tf = nsvalueDoubles([s, 0, 0, s, 0, 0], "{CGAffineTransform=dddddd}");
-        if (isPtr(tf)) msgM(platter, "setValue:forKey:", tf, ns("transform"));
+        // No platter transform: keep the dock at its native size so SpringBoard's app-close animation
+        // targets the dock icon correctly. Clear any leftover 0.84 transform from 1.1.0 if this runs
+        // before a respring has already cleared it.
+        var idtf = nsvalueDoubles([1, 0, 0, 1, 0, 0], "{CGAffineTransform=dddddd}");
+        if (isPtr(idtf)) msgM(platter, "setValue:forKey:", idtf, ns("transform"));
         // The divider child's size is driven by Auto Layout multipliers against the divider's
         // own width/height (2/3 of the long side, 1pt minimum thickness), so it automatically
         // becomes a short horizontal line in a vertical side dock and a short vertical line
