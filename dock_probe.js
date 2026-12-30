@@ -1,6 +1,6 @@
-// dock_probe.js - READ-ONLY diagnostic for iPad-style "recent apps in dock" on
-// iPhone Duo (iOS 27.1). Runs once via Cyanide QuickLoader; only reads classes,
-// dock views and SpringBoard defaults and logs [DockProbe] lines. Changes nothing.
+// dock_probe.js v2 - READ-ONLY diagnostic for iPad-style "recent apps in dock"
+// on iPhone Duo (iOS 27.1). Runs once via Cyanide QuickLoader; only reads dock
+// classes/views/defaults and logs a compact [DockProbe] S... summary at the end.
 (function () {
     "use strict";
     function say(m) { try { log("[DockProbe] " + String(m)); } catch (e) {} }
@@ -20,127 +20,89 @@
         return out;
     }
     function classOf(o) { var c = msgM(o, "class"); return isPtr(c) ? objcStr(msgM(c, "description"), 90) : ""; }
-    function countOf(arr) { return isPtr(arr) ? intVal(msgM(arr, "count")) : -1; }
-    function try0(obj, sel) { return (isPtr(obj) && responds(obj, sel)) ? msgM(obj, sel) : 0; }
-    function iconsCount(listView) {
-        if (!isPtr(listView)) return "nil";
-        var v = try0(listView, "visibleIcons");
-        if (isPtr(v)) return "visible=" + countOf(v);
-        v = try0(listView, "icons");
-        if (isPtr(v)) return "icons=" + countOf(v);
-        return "list=" + classOf(listView);
+    function shortCls(o) { return classOf(o).replace(/^(SB|_?UI)/, function (m) { return m; }); }
+    function countOf(a) { return isPtr(a) ? intVal(msgM(a, "count")) : -1; }
+    function try0(o, s) { return (isPtr(o) && responds(o, s)) ? msgM(o, s) : 0; }
+    function listInfo(lv) {
+        if (!isPtr(lv)) return "nil";
+        var v = try0(lv, "visibleIcons");
+        if (isPtr(v)) return classOf(lv) + "(v=" + countOf(v) + ")";
+        v = try0(lv, "icons");
+        if (isPtr(v)) return classOf(lv) + "(i=" + countOf(v) + ")";
+        return classOf(lv);
+    }
+    function yn(b) { return b ? 1 : 0; }
+    function respList(o, arr) {
+        var out = [];
+        for (var i = 0; i < arr.length; i++) out.push(arr[i] + "=" + yn(responds(o, arr[i])));
+        return out.join(" ");
     }
 
-    var result = [];
-    var summary = [];
-    // 1) classes
-    var classes = ["SBFloatingDockController", "SBFloatingDockView", "SBFloatingDockIconListView", "SBFloatingDockSuggestionsViewController",
-        "SBFloatingDockSuggestionsModel", "SBFloatingDockDefaults", "SBRecentDisplayItemsController", "SBDockView", "SBDockIconListView",
-        "SBHomeScreenWindow", "SBIconController", "SBIconManager"];
-    var cFound = [];
-    for (var ci = 0; ci < classes.length; ci++) if (isPtr(cls(classes[ci]))) cFound.push(classes[ci]);
-    say("classes: " + cFound.join(", "));
-    summary.push("CLASSES=" + cFound.join(","));
+    // --- collect summary pieces (only these lines matter; printed at the end) ---
+    var S = [];
+    var names = ["SBFloatingDockController", "SBFloatingDockView", "SBFloatingDockIconListView", "SBFloatingDockSuggestionsViewController",
+        "SBFloatingDockSuggestionsModel", "SBRecentDisplayItemsController", "SBFloatingDockDefaults"];
+    var tags = ["FDController", "FDView", "FDListView", "FDSugVC", "FDSugModel", "RecDisp", "FDDefaults"];
+    var have = [];
+    for (var i = 0; i < names.length; i++) have.push(tags[i] + "=" + yn(isPtr(cls(names[i]))));
+    S.push(have.join(" "));
 
-    // 2) core objects
     var iconCtrl = msgM(cls("SBIconController"), "sharedInstance");
     var mgr = try0(iconCtrl, "iconManager");
     var rootCtl = try0(mgr, "rootFolderController");
     var rootView = try0(rootCtl, "rootFolderView");
     if (!isPtr(rootView)) rootView = try0(rootCtl, "rootFolderViewIfLoaded");
-    say("iconCtrl=" + classOf(iconCtrl) + " mgr=" + classOf(mgr) + " rootCtl=" + classOf(rootCtl) + " rootView=" + classOf(rootView));
-
-    // 3) dock list views
-    var dock = try0(mgr, "dockListView");
-    if (!isPtr(dock)) dock = try0(iconCtrl, "dockListView");
-    if (!isPtr(dock)) dock = try0(rootView, "dockListView");
-    var dockSuper = isPtr(dock) ? try0(dock, "superview") : 0;
-    say("dockListView=" + classOf(dock) + " " + iconsCount(dock) + " super=" + classOf(dockSuper) + " super2=" + classOf(isPtr(dockSuper) ? try0(dockSuper, "superview") : 0));
-    summary.push("DOCK=" + classOf(dock) + "(" + iconsCount(dock) + ") super=" + classOf(dockSuper));
-
-    // 4) floating dock controller/view
-    function findFDC() {
-        var cands = [iconCtrl, mgr, rootCtl, rootView];
-        var sels = ["floatingDockController", "floatingDockViewController"];
-        for (var i = 0; i < cands.length; i++) for (var s = 0; s < sels.length; s++) {
-            var p = try0(cands[i], sels[s]);
-            if (isPtr(p)) { say("fdc via " + classOf(cands[i]) + "." + sels[s] + " -> " + classOf(p)); return p; }
-        }
-        var fcls = cls("SBFloatingDockController");
-        if (isPtr(fcls) && responds(fcls, "sharedInstance")) {
-            var sp = msgM(fcls, "sharedInstance");
-            if (isPtr(sp)) { say("fdc via SBFloatingDockController.sharedInstance -> " + classOf(sp)); return sp; }
-        }
-        return 0;
+    var fdc = 0, via = "";
+    var holders = [["iconCtrl", iconCtrl], ["mgr", mgr], ["rootCtl", rootCtl], ["rootView", rootView]];
+    var hs = ["floatingDockController", "floatingDockViewController"];
+    for (var h = 0; h < holders.length && !isPtr(fdc); h++) for (var s = 0; s < hs.length && !isPtr(fdc); s++) {
+        var p = try0(holders[h][1], hs[s]);
+        if (isPtr(p)) { fdc = p; via = holders[h][0] + "." + hs[s]; }
     }
-    var fdc = findFDC();
-    say("FDC=" + (isPtr(fdc) ? "yes " + classOf(fdc) : "no"));
-    summary.push("FDC=" + (isPtr(fdc) ? classOf(fdc) : "no"));
+    if (!isPtr(fdc)) {
+        var fc = cls("SBFloatingDockController");
+        if (isPtr(fc) && responds(fc, "sharedInstance")) { var sp = msgM(fc, "sharedInstance"); if (isPtr(sp)) { fdc = sp; via = "sharedInstance"; } }
+    }
+    S.push("fdc=" + (isPtr(fdc) ? shortCls(fdc) + " via " + via : "none") + " dock=" + shortCls(try0(mgr, "dockListView") || try0(iconCtrl, "dockListView") || try0(rootView, "dockListView")));
+
     if (isPtr(fdc)) {
         var fdv = try0(fdc, "floatingDockView");
-        say("fdc.floatingDockView=" + classOf(fdv));
-        var rils = try0(fdc, "recentIconListView");
-        if (!isPtr(rils)) rils = try0(fdv, "recentIconListView");
-        var uils = try0(fdc, "userIconListView");
-        if (!isPtr(uils)) uils = try0(fdv, "userIconListView");
-        var sils = try0(fdc, "suggestionsIconListView");
-        if (!isPtr(sils)) sils = try0(fdv, "suggestionsIconListView");
-        say("recentIconListView=" + classOf(rils) + " " + iconsCount(rils));
-        say("userIconListView=" + classOf(uils) + " " + iconsCount(uils));
-        say("suggestionsIconListView=" + classOf(sils) + " " + iconsCount(sils));
-        summary.push("RECENTLIST=" + classOf(rils) + "(" + iconsCount(rils) + ") USERLIST=" + classOf(uils) + "(" + iconsCount(uils) + ")");
+        var rils = try0(fdc, "recentIconListView"); if (!isPtr(rils)) rils = try0(fdv, "recentIconListView");
+        var uils = try0(fdc, "userIconListView"); if (!isPtr(uils)) uils = try0(fdv, "userIconListView");
+        var sils = try0(fdc, "suggestionsIconListView"); if (!isPtr(sils)) sils = try0(fdv, "suggestionsIconListView");
+        S.push("lists recent=" + listInfo(rils) + " user=" + listInfo(uils) + " sug=" + listInfo(sils));
         var svc = try0(fdc, "suggestionsViewController");
-        say("fdc.suggestionsViewController=" + classOf(svc) + (isPtr(svc) ? " maxRecents=" + intVal(try0(svc, "maximumNumberOfRecents")) : ""));
+        if (!isPtr(svc)) svc = try0(fdc, "floatingDockSuggestionsViewController");
         var sm = try0(fdc, "suggestionsModel");
-        say("fdc.suggestionsModel=" + classOf(sm));
-        if (isPtr(fdv) && responds(fdv, "recentIconListView")) {
-            var r2 = msgM(fdv, "recentIconListView");
-            say("fdv.recentIconListView=" + classOf(r2) + " " + iconsCount(r2));
-        }
+        S.push("sugVC=" + (isPtr(svc) ? shortCls(svc) + " max=" + intVal(try0(svc, "maximumNumberOfRecents")) + " viewLoaded=" + yn(isPtr(try0(svc, "viewIfLoaded"))) : "nil") + " sugModel=" + (isPtr(sm) ? shortCls(sm) + " max=" + intVal(try0(sm, "maximumNumberOfSuggestions")) + " count=" + countOf(try0(sm, "suggestions")) : "nil"));
+        var fdcHas = [];
+        var fsel = ["suggestionsViewController", "suggestionsModel", "recentDisplayItemsController", "recentsEnabled", "floatingDockSuggestionsViewController"];
+        for (var fi = 0; fi < fsel.length; fi++) fdcHas.push(fsel[fi] + "=" + yn(responds(fdc, fsel[fi])));
+        var smHas = [];
+        var msel = ["suggestions", "recentApps", "maximumNumberOfSuggestions", "setMaximumNumberOfSuggestions:", "reload"];
+        for (var mi = 0; mi < msel.length; mi++) smHas.push(msel[mi] + "=" + yn(responds(sm, msel[mi])));
+        var svHas = [];
+        var ssel = ["maximumNumberOfRecents", "setMaximumNumberOfRecents:", "recentApps", "suggestions"];
+        for (var vi = 0; vi < ssel.length; vi++) svHas.push(ssel[vi] + "=" + yn(responds(svc, ssel[vi])));
+        S.push("has fdc[" + fdcHas.join(" ") + "] svc[" + svHas.join(" ") + "] model[" + smHas.join(" ") + "]");
     }
 
-    // 5) defaults / flags
     try {
         var ud = msg(cls("NSUserDefaults"), "standardUserDefaults");
-        var keys = ["SBRecentsEnabled", "SBAppLibraryInDockEnabled", "SBFloatingDockEnabled", "SBShowSuggestedAndRecentAppsInDock", "SBShowRecentAppsInDock", "SBRecentAppsInDock"];
+        var keys = ["SBRecentsEnabled", "SBAppLibraryInDockEnabled", "SBShowSuggestedAndRecentAppsInDock", "SBFloatingDockEnabled"];
         var vals = [];
         for (var k = 0; k < keys.length; k++) {
-            var b = intVal(msg(ud, "boolForKey:", ns(keys[k])));
             var o = msg(ud, "objectForKey:", ns(keys[k]));
-            vals.push(keys[k] + "=" + (isPtr(o) ? (b ? "true" : "false") : "unset"));
+            vals.push(keys[k] + "=" + (isPtr(o) ? (intVal(msg(ud, "boolForKey:", ns(keys[k]))) ? "true" : "false") : "unset"));
         }
-        say("defaults: " + vals.join(" "));
-        summary.push("DEFAULTS=" + vals.join(" "));
-    } catch (e) { say("defaults error " + e); }
+        S.push("defaults " + vals.join(" "));
+    } catch (e) { S.push("defaults error " + e); }
     var df = cls("SBFloatingDockDefaults");
     if (isPtr(df)) {
-        var selsD = ["recentsEnabled", "isRecentsEnabled", "appLibraryInDockEnabled", "sharedInstance", "standardDefaults", "defaults"];
-        var dres = [];
-        for (var di = 0; di < selsD.length; di++) dres.push(selsD[di] + "=" + (responds(df, selsD[di]) ? 1 : 0));
-        say("SBFloatingDockDefaults responds: " + dres.join(" "));
-        var di0 = try0(df, "sharedInstance");
-        if (!isPtr(di0)) di0 = try0(df, "standardDefaults");
-        if (isPtr(di0)) say("dockDefaults obj=" + classOf(di0) + " recentsEnabled=" + intVal(try0(di0, "recentsEnabled")) + " appLibraryInDock=" + intVal(try0(di0, "appLibraryInDockEnabled")));
         var dfi = msgM(msgM(df, "alloc"), "init");
-        if (isPtr(dfi)) {
-            var selsI = ["recentsEnabled", "isRecentsEnabled", "appLibraryInDockEnabled"];
-            var ires = [];
-            for (var ii = 0; ii < selsI.length; ii++) ires.push(selsI[ii] + "=" + (responds(dfi, selsI[ii]) ? intVal(msgM(dfi, selsI[ii])) : "x"));
-            say("dockDefaults instance=" + classOf(dfi) + " " + ires.join(" "));
-        }
+        S.push("defInst " + (isPtr(dfi) ? respList(dfi, ["recentsEnabled", "isRecentsEnabled", "appLibraryInDockEnabled"]) : "nil"));
     }
 
-    // 6) candidate recents data
-    var selsR = ["recentApps", "recentIcons", "recentDisplayItems", "suggestedApps", "suggestedIcons"];
-    var holders = [iconCtrl, mgr, rootCtl, fdc];
-    var rres = [];
-    for (var hi = 0; hi < holders.length; hi++) for (var ri = 0; ri < selsR.length; ri++) {
-        if (isPtr(holders[hi]) && responds(holders[hi], selsR[ri])) {
-            var val = msgM(holders[hi], selsR[ri]);
-            rres.push(classOf(holders[hi]) + "." + selsR[ri] + "=" + (isPtr(val) ? classOf(val) + "(" + countOf(val) + ")" : "nil"));
-        }
-    }
-    say("recent candidates: " + (rres.join(" | ") || "none"));
-    for (var si = 0; si < summary.length; si++) say("SUMMARY " + summary[si]);
+    for (var si = 0; si < S.length; si++) say("S" + (si + 1) + " " + S[si]);
     say("PROBE DONE");
 })();
