@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Dock",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdock.allscenes",
+      "name": "Recent Dock All Scenes",
+      "version": "1.1.0",
+      "author": "Vico",
+      "description": "Applies Recent Dock (2 live vertical recents, short divider, compact scale) to every connected screen/dock (inner + outer). Shows a short report alert.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_allscenes.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
