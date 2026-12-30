@@ -1,0 +1,16 @@
+{
+  "repoName": "Vico Tools",
+  "author": "Vico",
+  "tweaks": [
+    {
+      "id": "vico.recentdocktest",
+      "name": "Recent Dock Test",
+      "version": "1.0.0",
+      "author": "Vico",
+      "description": "Try to enable iPad-style recent apps in the Duo dock. Shows state in an alert; in-memory only, respring reverts.",
+      "symbol": "square.grid.2x2.fill",
+      "scriptURL": "https://raw.githubusercontent.com/UImods/vico-greeting/main/recent_dock_test.js",
+      "minIOS": "27.0"
+    }
+  ]
+}
