@@ -32,6 +32,7 @@
     }
 
     var result = [];
+    var summary = [];
     // 1) classes
     var classes = ["SBFloatingDockController", "SBFloatingDockView", "SBFloatingDockIconListView", "SBFloatingDockSuggestionsViewController",
         "SBFloatingDockSuggestionsModel", "SBFloatingDockDefaults", "SBRecentDisplayItemsController", "SBDockView", "SBDockIconListView",
@@ -39,6 +40,7 @@
     var cFound = [];
     for (var ci = 0; ci < classes.length; ci++) if (isPtr(cls(classes[ci]))) cFound.push(classes[ci]);
     say("classes: " + cFound.join(", "));
+    summary.push("CLASSES=" + cFound.join(","));
 
     // 2) core objects
     var iconCtrl = msgM(cls("SBIconController"), "sharedInstance");
@@ -54,6 +56,7 @@
     if (!isPtr(dock)) dock = try0(rootView, "dockListView");
     var dockSuper = isPtr(dock) ? try0(dock, "superview") : 0;
     say("dockListView=" + classOf(dock) + " " + iconsCount(dock) + " super=" + classOf(dockSuper) + " super2=" + classOf(isPtr(dockSuper) ? try0(dockSuper, "superview") : 0));
+    summary.push("DOCK=" + classOf(dock) + "(" + iconsCount(dock) + ") super=" + classOf(dockSuper));
 
     // 4) floating dock controller/view
     function findFDC() {
@@ -72,6 +75,7 @@
     }
     var fdc = findFDC();
     say("FDC=" + (isPtr(fdc) ? "yes " + classOf(fdc) : "no"));
+    summary.push("FDC=" + (isPtr(fdc) ? classOf(fdc) : "no"));
     if (isPtr(fdc)) {
         var fdv = try0(fdc, "floatingDockView");
         say("fdc.floatingDockView=" + classOf(fdv));
@@ -84,6 +88,7 @@
         say("recentIconListView=" + classOf(rils) + " " + iconsCount(rils));
         say("userIconListView=" + classOf(uils) + " " + iconsCount(uils));
         say("suggestionsIconListView=" + classOf(sils) + " " + iconsCount(sils));
+        summary.push("RECENTLIST=" + classOf(rils) + "(" + iconsCount(rils) + ") USERLIST=" + classOf(uils) + "(" + iconsCount(uils) + ")");
         var svc = try0(fdc, "suggestionsViewController");
         say("fdc.suggestionsViewController=" + classOf(svc) + (isPtr(svc) ? " maxRecents=" + intVal(try0(svc, "maximumNumberOfRecents")) : ""));
         var sm = try0(fdc, "suggestionsModel");
@@ -105,6 +110,7 @@
             vals.push(keys[k] + "=" + (isPtr(o) ? (b ? "true" : "false") : "unset"));
         }
         say("defaults: " + vals.join(" "));
+        summary.push("DEFAULTS=" + vals.join(" "));
     } catch (e) { say("defaults error " + e); }
     var df = cls("SBFloatingDockDefaults");
     if (isPtr(df)) {
@@ -115,6 +121,13 @@
         var di0 = try0(df, "sharedInstance");
         if (!isPtr(di0)) di0 = try0(df, "standardDefaults");
         if (isPtr(di0)) say("dockDefaults obj=" + classOf(di0) + " recentsEnabled=" + intVal(try0(di0, "recentsEnabled")) + " appLibraryInDock=" + intVal(try0(di0, "appLibraryInDockEnabled")));
+        var dfi = msgM(msgM(df, "alloc"), "init");
+        if (isPtr(dfi)) {
+            var selsI = ["recentsEnabled", "isRecentsEnabled", "appLibraryInDockEnabled"];
+            var ires = [];
+            for (var ii = 0; ii < selsI.length; ii++) ires.push(selsI[ii] + "=" + (responds(dfi, selsI[ii]) ? intVal(msgM(dfi, selsI[ii])) : "x"));
+            say("dockDefaults instance=" + classOf(dfi) + " " + ires.join(" "));
+        }
     }
 
     // 6) candidate recents data
@@ -128,5 +141,6 @@
         }
     }
     say("recent candidates: " + (rres.join(" | ") || "none"));
+    for (var si = 0; si < summary.length; si++) say("SUMMARY " + summary[si]);
     say("PROBE DONE");
 })();
